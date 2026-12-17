@@ -25,14 +25,44 @@ void main() {
       );
     });
 
-    test('parseExpression rejects reserved keywords as identifiers', () {
+    test('rejects reserved keywords as identifiers', () {
       for (String keyword in ScrinyParser.reservedKeywords) {
+        expect(ScrinyParser.isValidIdentifier(keyword), isFalse);
         expect(
-          () => ScrinyParser.parseExpression('$keyword = 0;'),
+          () => ScrinyParser.parseStatements('for ($keyword in []) {}'),
           throwsA(isA<ScrinyParseException>()),
           reason: 'Should not allow reserved keyword "$keyword" as identifier',
         );
       }
+    });
+
+    test('validates the entire identifier', () {
+      expect(ScrinyParser.isValidIdentifier('a_12'), isTrue);
+      for (String identifier in ['', '1a', 'a-b', 'a b', 'a!', ' a', 'a ']) {
+        expect(ScrinyParser.isValidIdentifier(identifier), isFalse, reason: identifier);
+        expect(() => EvaluationContext().setIdentifierValue(identifier, 0), throwsArgumentError);
+      }
+    });
+
+    test('allows identifiers starting with a keyword', () {
+      for (String keyword in ScrinyParser.reservedKeywords) {
+        for (String suffix in ['Value', '_value', '1']) {
+          String identifier = '$keyword$suffix';
+          expect(ScrinyParser.isValidIdentifier(identifier), isTrue);
+          Program program = ScrinyParser.parseProgram('$identifier = 7; return $identifier + 1;');
+          expect(program.run(), 8, reason: identifier);
+        }
+      }
+    });
+
+    test('does not delete a variable when reading a similarly named identifier', () {
+      Program program = ScrinyParser.parseProgram('x = 3; deletex = 9; return [deletex, x];');
+      expect(program.run(), [9, 3]);
+    });
+
+    test('allows punctuation immediately after a keyword', () {
+      Program program = ScrinyParser.parseProgram('if(true){return(42);}else{return 0;}');
+      expect(program.run(), 42);
     });
   });
 }

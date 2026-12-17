@@ -24,7 +24,7 @@ class ScrinyParser {
   };
 
   /// Checks if an identifier is valid.
-  static bool isValidIdentifier(String identifier) => _identifierLiteral.accept(identifier);
+  static bool isValidIdentifier(String identifier) => _identifier.end().accept(identifier);
 
   /// Parses an expression from a string.
   static Expression parseExpression(String expression) => _parse(
@@ -106,19 +106,21 @@ class ScrinyParser {
   }
 }
 
+/// A parser for a keyword followed by an identifier boundary.
+Parser<String> _keyword(String keyword) => string(keyword).skip(after: word().not()).trim();
+
 /// A parser for identifiers.
-Parser<IdentifierExpression> _identifierLiteral = (letter() & (letter() | digit() | char('_')).star())
-    .flatten()
-    .trim()
-    .where(
-      (value) => !ScrinyParser.reservedKeywords.contains(value),
-      message: 'Identifier cannot be a reserved keyword.',
-    )
-    .map(
-      (value) => IdentifierExpression(
-        identifier: value,
-      ),
-    );
+final Parser<String> _identifier = (letter() & word().star()).flatten().where(
+  (value) => !ScrinyParser.reservedKeywords.contains(value),
+  message: 'Identifier cannot be a reserved keyword.',
+);
+
+/// A parser for identifier expressions.
+final Parser<IdentifierExpression> _identifierLiteral = _identifier.trim().map(
+  (value) => IdentifierExpression(
+    identifier: value,
+  ),
+);
 
 /// A parser for expressions.
 final Parser<Expression> _expressionParser = () {
@@ -128,16 +130,16 @@ final Parser<Expression> _expressionParser = () {
   Parser<Expression> expression = builder.loopback;
 
   // Literals :
-  Parser<NullLiteral> nullLiteral = string(NullLiteral.keyword).trim().map(
+  Parser<NullLiteral> nullLiteral = _keyword(NullLiteral.keyword).map(
     (_) => const NullLiteral(),
   );
   Parser<NumberLiteral> numberLiteral = (digit().plus() & (char('.') & digit().plus()).optional()).flatten().trim().map(
     NumberLiteral.parse,
   );
-  Parser<BooleanLiteral> booleanLiteral = [string(BooleanLiteral.trueKeyword), string(BooleanLiteral.falseKeyword)].toChoiceParser().trim().map(
+  Parser<BooleanLiteral> booleanLiteral = [_keyword(BooleanLiteral.trueKeyword), _keyword(BooleanLiteral.falseKeyword)].toChoiceParser().map(
     BooleanLiteral.parse,
   );
-  Parser<StringLiteral> stringLiteral = (char('"') & pattern('^"]*').star().flatten() & char('"')).trim().map(
+  Parser<StringLiteral> stringLiteral = (char('"') & char('"').neg().star().flatten() & char('"')).trim().map(
     (value) => StringLiteral(
       value: value[1],
     ),
@@ -213,7 +215,7 @@ final Parser<Expression> _expressionParser = () {
       ),
     )
     ..prefix(
-      string(DeleteExpression.delete).trim(),
+      _keyword(DeleteExpression.delete),
       (_, operand) => DeleteExpression(
         operand: operand,
       ),
@@ -307,7 +309,7 @@ final Parser<Expression> _expressionParser = () {
       ),
     )
     ..left(
-      string(HasExpression.has).trim(),
+      _keyword(HasExpression.has),
       (left, _, right) => HasExpression(
         left: left,
         right: right,
@@ -386,19 +388,19 @@ final Parser<List<Statement>> _statementListParser = () {
   );
 
   // Return statement :
-  Parser<ReturnStatement> returnStatement = (string(ReturnStatement.keyword).trim() & expression.optional()).map(
+  Parser<ReturnStatement> returnStatement = (_keyword(ReturnStatement.keyword) & expression.optional()).map(
     (value) => ReturnStatement(
       value: value[1],
     ),
   );
 
   // Continue statement :
-  Parser<ContinueStatement> continueStatement = string(ContinueStatement.keyword).trim().map(
+  Parser<ContinueStatement> continueStatement = _keyword(ContinueStatement.keyword).map(
     (_) => ContinueStatement(),
   );
 
   // Break statement :
-  Parser<BreakStatement> breakStatement = string(BreakStatement.keyword).trim().map(
+  Parser<BreakStatement> breakStatement = _keyword(BreakStatement.keyword).map(
     (_) => BreakStatement(),
   );
 
@@ -419,20 +421,20 @@ final Parser<List<Statement>> _statementListParser = () {
   Parser<List<Statement>> block = (char('{').trim() & statement.star() & char('}').trim()).map(
     (value) => value[1],
   );
-  Parser<IfStatement> ifStatement = (string(IfStatement.ifKeyword).trim() & char('(').trim() & expression & char(')').trim() & block & (string(IfStatement.elseKeyword).trim() & block).optional()).map(
+  Parser<IfStatement> ifStatement = (_keyword(IfStatement.ifKeyword) & char('(').trim() & expression & char(')').trim() & block & (_keyword(IfStatement.elseKeyword) & block).optional()).map(
     (value) => IfStatement(
       condition: value[2],
       thenBranch: value[4],
       elseBranch: value[5] == null ? null : value[5][1],
     ),
   );
-  Parser<WhileStatement> whileStatement = (string(WhileStatement.keyword).trim() & char('(').trim() & expression & char(')').trim() & block).map(
+  Parser<WhileStatement> whileStatement = (_keyword(WhileStatement.keyword) & char('(').trim() & expression & char(')').trim() & block).map(
     (value) => WhileStatement(
       condition: value[2],
       body: value[4],
     ),
   );
-  Parser<ForStatement> forStatement = (string(ForStatement.keyword).trim() & char('(').trim() & _identifierLiteral & string(ForStatement.identifierSeparator).trim(whitespace(), whitespace()) & expression & char(')').trim() & block).map(
+  Parser<ForStatement> forStatement = (_keyword(ForStatement.keyword) & char('(').trim() & _identifierLiteral & _keyword(ForStatement.identifierSeparator) & expression & char(')').trim() & block).map(
     (value) => ForStatement(
       identifier: value[2],
       collection: value[4],
