@@ -212,6 +212,30 @@ Parser<String> _guard(Parser<String> parser, bool allowed, String message) {
   );
 }
 
+/// A parser for literal text, escape sequences and embedded expressions.
+Parser<Expression> _buildStringParser(Parser<Expression> expression) {
+  Parser<String> escaped = (char(r'\') & any()).map((values) {
+    String character = values[1];
+    return StringLiteral.escapes[character] ?? '\\$character';
+  });
+  Parser<String> text = [
+    noneOf(r'"\$').plus().flatten(),
+    escaped,
+    char(r'$').skip(after: char('{').not()),
+  ].toChoiceParser().plus().map((parts) => parts.join());
+  Parser<Expression> interpolation = expression.skip(before: string(r'${')._lexeme(), after: char('}'));
+  Parser<Object> part = <Parser<Object>>[text, interpolation].toChoiceParser();
+  return part.star().skip(before: char('"'), after: char('"'))._lexeme().map((parts) {
+    if (parts.isEmpty) {
+      return const StringLiteral(value: '');
+    }
+    if (parts case [String text]) {
+      return StringLiteral(value: text);
+    }
+    return InterpolatedStringExpression(parts: parts);
+  });
+}
+
 /// A parser for expressions.
 Parser<Expression> _buildExpressionParser(ParserOptions options) {
   ExpressionBuilder<Expression> builder = ExpressionBuilder<Expression>();
@@ -229,11 +253,7 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
   Parser<BooleanLiteral> booleanLiteral = [_keyword(BooleanLiteral.trueKeyword), _keyword(BooleanLiteral.falseKeyword)].toChoiceParser().map(
     BooleanLiteral.parse,
   );
-  Parser<StringLiteral> stringLiteral = (char('"') & char('"').neg().star().flatten() & char('"'))._lexeme().map(
-    (value) => StringLiteral(
-      value: value[1],
-    ),
-  );
+  Parser<Expression> stringLiteral = _buildStringParser(expression);
   Parser<ListLiteral> listLiteral = (char('[')._lexeme() & expression.starSeparated(char(',')._lexeme()).map((list) => list.elements) & char(']')._lexeme()).map(
     (values) => ListLiteral(
       value: values[1],

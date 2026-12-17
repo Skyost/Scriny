@@ -27,6 +27,8 @@ class ExpressionVisitor {
         visitUnary(expression);
       case TernaryExpression():
         visitTernary(expression);
+      case InterpolatedStringExpression():
+        visitInterpolatedString(expression);
       case Literal():
         visitLiteral(expression);
     }
@@ -71,6 +73,9 @@ class ExpressionVisitor {
     visit(expression.second);
     visit(expression.third);
   }
+
+  /// Visits the expressions embedded in a string.
+  void visitInterpolatedString(InterpolatedStringExpression expression) => expression.parts.whereType<Expression>().forEach(visit);
 
   /// Visits the expressions in a list or map literal.
   void visitLiteral(Literal literal) {

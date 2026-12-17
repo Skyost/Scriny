@@ -24,6 +24,9 @@ abstract class ExpressionRendererBase with ExpressionRenderer {
     if (expression is GroupingExpression) {
       return renderParenthesis(expression);
     }
+    if (expression is InterpolatedStringExpression) {
+      return renderInterpolatedString(expression);
+    }
     if (expression is Literal) {
       return renderLiteral(expression);
     }
@@ -87,9 +90,56 @@ abstract class ExpressionRendererBase with ExpressionRenderer {
   /// Renders a literal value.
   String renderLiteralValue(Object? value) {
     if (value is String) {
-      return renderString('"') + renderString(value) + renderString('"');
+      return renderString('"') + renderString(_escape(value)) + renderString('"');
     }
     return renderString(value.toString());
+  }
+
+  static final Map<int, String> _escapes = {
+    for (MapEntry<String, String> entry in StringLiteral.escapes.entries) entry.value.codeUnitAt(0): '\\${entry.key}',
+  };
+
+  String _escape(String value) {
+    StringBuffer? result;
+    int start = 0;
+    for (int i = 0; i < value.length; i++) {
+      int character = value.codeUnitAt(i);
+      // Only a backslash can introduce an escape above the dollar sign.
+      if (character > r'$'.codeUnitAt(0) && character != r'\'.codeUnitAt(0)) {
+        continue;
+      }
+      if (character == r'$'.codeUnitAt(0) && !value.startsWith(r'${', i)) {
+        continue;
+      }
+      String? escape = _escapes[character];
+      if (escape != null) {
+        result ??= StringBuffer();
+        result.write(value.substring(start, i));
+        result.write(escape);
+        start = i + 1;
+      }
+    }
+    if (result == null) {
+      return value;
+    }
+    result.write(value.substring(start));
+    return result.toString();
+  }
+
+  /// Renders an interpolated string.
+  String renderInterpolatedString(InterpolatedStringExpression expression) {
+    StringBuffer result = StringBuffer(renderString('"'));
+    for (Object part in expression.parts) {
+      if (part is Expression) {
+        result.write(renderString(r'${'));
+        result.write(renderExpression(part));
+        result.write(renderString('}'));
+      } else {
+        result.write(renderString(_escape(part as String)));
+      }
+    }
+    result.write(renderString('"'));
+    return result.toString();
   }
 
   /// Renders a function call.
