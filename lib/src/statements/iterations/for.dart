@@ -72,5 +72,5 @@ class ForStatement extends Statement {
   }
 
   @override
-  int get hashCode => Object.hash(identifier, collection, body);
+  int get hashCode => Object.hash(identifier, collection, Object.hashAll(body));
 }

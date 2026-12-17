@@ -35,5 +35,5 @@ class FunctionCallExpression extends Expression {
   }
 
   @override
-  int get hashCode => Object.hash(callee, arguments);
+  int get hashCode => Object.hash(callee, Object.hashAll(arguments));
 }

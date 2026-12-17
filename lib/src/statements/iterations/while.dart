@@ -53,5 +53,5 @@ class WhileStatement extends Statement {
   }
 
   @override
-  int get hashCode => Object.hash(condition, body);
+  int get hashCode => Object.hash(condition, Object.hashAll(body));
 }

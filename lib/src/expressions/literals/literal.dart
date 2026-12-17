@@ -19,6 +19,10 @@ class Literal<T extends Object?> extends Expression {
     if (other is! Literal) {
       return super == other;
     }
+    // Collection literals compare their contents, unlike a raw Dart list or map.
+    if ((value is List || value is Map) && runtimeType != other.runtimeType) {
+      return false;
+    }
     return identical(this, other) || value == other.value;
   }
 

@@ -23,5 +23,5 @@ class ListLiteral extends Literal<List> {
   }
 
   @override
-  int get hashCode => value.hashCode;
+  int get hashCode => Object.hashAll(value);
 }

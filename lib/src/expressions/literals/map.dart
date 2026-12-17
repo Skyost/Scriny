@@ -23,5 +23,5 @@ class MapLiteral extends Literal<Map> {
   }
 
   @override
-  int get hashCode => value.hashCode;
+  int get hashCode => Object.hashAllUnordered(value.entries.map((entry) => Object.hash(entry.key, entry.value)));
 }

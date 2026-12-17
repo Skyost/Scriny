@@ -46,5 +46,5 @@ class IfStatement extends Statement {
   }
 
   @override
-  int get hashCode => Object.hash(condition, thenBranch, elseBranch);
+  int get hashCode => Object.hash(condition, Object.hashAll(thenBranch), elseBranch == null ? null : Object.hashAll(elseBranch!));
 }
