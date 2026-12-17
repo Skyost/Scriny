@@ -3,6 +3,25 @@ import 'package:test/test.dart';
 
 void main() {
   group('ScrinyParser', () {
+    test('reports the failing token after backtracking in a block', () {
+      try {
+        ScrinyParser.parseProgram('if (true) {\r\nb = 2 + ;\r\n}');
+        fail('Expected a parse error.');
+      } on ScrinyParseException catch (error) {
+        expect(error.line, 2);
+        expect(error.column, 9);
+        expect(error.sourceLine, 'b = 2 + ;');
+        expect(error.toString(), 'Line 2, column 9\nb = 2 + ;\n        ^\nExpected an expression.');
+      }
+    });
+
+    test('reports an error at the end of the last line', () {
+      expect(
+        () => ScrinyParser.parseExpression('sqrt(\n\t4'),
+        throwsA(isA<ScrinyParseException>().having((error) => error.toString(), 'diagnostic', contains('Line 2, column 3\n\t4\n\t ^'))),
+      );
+    });
+
     test('parseExpression parses valid expression', () {
       Expression expression = ScrinyParser.parseExpression('1 + 2');
       expect(expression.evaluate(EvaluationContext()), 3);

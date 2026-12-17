@@ -1,3 +1,4 @@
+import 'package:petitparser/debug.dart';
 import 'package:petitparser/petitparser.dart';
 import 'package:scriny/src/exceptions/exceptions.dart';
 import 'package:scriny/src/expressions/expressions.dart';
@@ -38,7 +39,7 @@ class ScrinyParser {
     source: statements,
   );
 
-  /// Parses an expression or a list of statements from a string and evaluates it.
+  /// Parses an expression or a list of statements without executing it.
   static Program parseProgram(
     String expressionOrStatement, {
     EvaluationContext? evaluationContext,
@@ -63,15 +64,10 @@ class ScrinyParser {
         evaluationContext: evaluationContext,
       );
     }
-    Failure expressionFailure = parseExpressionResult as Failure;
-    Failure statementsFailure = parseStatementsResult as Failure;
-    throw ScrinyParseException(
-      source: expressionOrStatement,
-      failure: expressionFailure.position >= statementsFailure.position ? expressionFailure : statementsFailure,
-    );
+    throw _diagnose(expressionOrStatement, _statementListParser.end(), parseStatementsResult as Failure);
   }
 
-  /// Parses an expression or a list of statements from a string and evaluates it, if possible.
+  /// Parses an expression or a list of statements, returning null on failure.
   static Program? tryParseProgram(
     String expressionOrStatement, {
     EvaluationContext? evaluationContext,
@@ -99,10 +95,22 @@ class ScrinyParser {
     if (result is Success<T>) {
       return result.value;
     }
-    throw ScrinyParseException(
-      source: source,
-      failure: result as Failure,
-    );
+    throw _diagnose(source, parser, result as Failure);
+  }
+
+  /// Recovers the farthest failure after backtracking, only for invalid input.
+  static ScrinyParseException _diagnose(String source, Parser parser, Failure failure) {
+    List<DiagnosticFrame> frames = [];
+    diagnose(parser, output: frames.add).parse(source);
+    if (frames.isNotEmpty && frames.first.position >= failure.position) {
+      Set<String> messages = frames.map((frame) => frame.failure.message).toSet();
+      String message = messages.last;
+      if (messages.contains('letter expected') && messages.contains('digit expected') && !messages.contains('"}" expected')) {
+        message = 'Expected an expression.';
+      }
+      failure = Failure(source, frames.first.position, message);
+    }
+    return ScrinyParseException(source: source, failure: failure);
   }
 }
 

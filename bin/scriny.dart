@@ -20,6 +20,11 @@ void main(List<String> args) {
     aliases: ['string'],
   );
   parser.addFlag(
+    'check',
+    help: 'Checks the syntax without executing the script.',
+    negatable: false,
+  );
+  parser.addFlag(
     'verbose',
     abbr: 'v',
     help: 'Prints stack traces when an error occurs.',
@@ -71,6 +76,10 @@ void main(List<String> args) {
     }
 
     Program program = ScrinyParser.parseProgram(content);
+    if (results.flag('check')) {
+      stdout.writeln('Syntax OK.');
+      return;
+    }
     Object? value = program.run();
     if (results.flag('print-return')) {
       if (value == null) {

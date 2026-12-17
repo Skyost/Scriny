@@ -30,6 +30,21 @@ void main() {
       });
     }
 
+    test('checks syntax without executing statements', () async {
+      ProcessResult result = await runScriny(['--check', '--code=print("executed"); return missing;']);
+      expect(result.exitCode, 0);
+      expect(result.stdout.toString().trim(), 'Syntax OK.');
+    });
+
+    test('reports the location of invalid syntax when checking a file', () async {
+      Directory directory = await Directory.systemTemp.createTemp('scriny');
+      addTearDown(() => directory.delete(recursive: true));
+      File file = await File('${directory.path}/script.scriny').writeAsString('a = 1;\nb = 2 + ;');
+      ProcessResult result = await runScriny(['--check', '--file=${file.path}']);
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('Line 2, column 9'));
+    });
+
     test('reports missing input', () async {
       ProcessResult result = await runScriny([]);
       expect(result.exitCode, isNot(0));
