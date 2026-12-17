@@ -3,6 +3,29 @@ import 'package:test/test.dart';
 
 void main() {
   group('EqualityExpression', () {
+    test('compares self-referencing lists', () {
+      Program program = ScrinyParser.parseProgram('''a = [null];
+a[0] = a;
+b = [null];
+b[0] = b;
+return a == b;''');
+      expect(program.run(), isTrue);
+    });
+
+    test('compares cycles through maps and lists', () {
+      Program program = ScrinyParser.parseProgram('''a = {};
+a["items"] = [a];
+b = {};
+b["items"] = [b];
+return a == b;''');
+      expect(program.run(), isTrue);
+    });
+
+    test('compares a shared list with each corresponding value', () {
+      Program program = ScrinyParser.parseProgram('a = [1]; return [a, a] == [[1], [2]];');
+      expect(program.run(), isFalse);
+    });
+
     test('evaluates 1 == 1', () {
       expect(
         ScrinyParser.tryParseProgram('1 == 1')?.run(),

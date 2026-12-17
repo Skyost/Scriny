@@ -6,52 +6,51 @@ void printException(Object? exception, [StackTrace? stackTrace]) {
   printToConsole(stackTrace ?? StackTrace.current);
 }
 
-/// Checks if two objects are equal.
+/// Checks if two objects are equal, including nested and cyclic collections.
 bool equalsDeep(Object? a, Object? b) {
-  if (a is Map && b is Map) {
-    return _mapEquals(a, b);
+  if (a is! List && a is! Map) {
+    return a == b;
   }
-  if (a is List && b is List) {
-    return _listEquals(a, b);
-  }
-  return a == b;
-}
 
-/// Compares two maps for element-by-element equality.
-/// From `flutter/foundation.dart`.
-bool _mapEquals<T, U>(Map<T, U>? a, Map<T, U>? b) {
-  if (a == null) {
-    return b == null;
-  }
-  if (b == null || a.length != b.length) {
-    return false;
-  }
-  if (identical(a, b)) {
-    return true;
-  }
-  for (final T key in a.keys) {
-    if (!b.containsKey(key) || !equalsDeep(b[key], a[key])) {
-      return false;
+  // A collection can occur more than once, paired with different collections.
+  Map<Object, Set<Object>> compared = Map.identity();
+  List<(Object, Object)> pending = [];
+  bool compare(Object? left, Object? right) {
+    if (left == null || right == null) {
+      return left == right;
     }
+    if ((left is List && right is List) || (left is Map && right is Map)) {
+      if (!identical(left, right) && (compared[left] ??= Set.identity()).add(right)) {
+        pending.add((left, right));
+      }
+      return true;
+    }
+    return left == right;
   }
-  return true;
-}
 
-/// Compares two lists for element-by-element equality.
-/// From `flutter/foundation.dart`.
-bool _listEquals<T>(List<T>? a, List<T>? b) {
-  if (a == null) {
-    return b == null;
-  }
-  if (b == null || a.length != b.length) {
+  if (!compare(a, b)) {
     return false;
   }
-  if (identical(a, b)) {
-    return true;
-  }
-  for (int index = 0; index < a.length; index += 1) {
-    if (!equalsDeep(a[index], b[index])) {
-      return false;
+  while (pending.isNotEmpty) {
+    final (Object left, Object right) = pending.removeLast();
+    if (left is List && right is List) {
+      if (left.length != right.length) {
+        return false;
+      }
+      for (int index = 0; index < left.length; index++) {
+        if (!compare(left[index], right[index])) {
+          return false;
+        }
+      }
+    } else if (left is Map && right is Map) {
+      if (left.length != right.length) {
+        return false;
+      }
+      for (Object? key in left.keys) {
+        if (!right.containsKey(key) || !compare(left[key], right[key])) {
+          return false;
+        }
+      }
     }
   }
   return true;

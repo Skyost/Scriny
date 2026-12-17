@@ -3,6 +3,24 @@ import 'package:test/test.dart';
 
 void main() {
   group('InequalityExpression', () {
+    test('detects unequal values after a cyclic reference', () {
+      Program program = ScrinyParser.parseProgram('''a = [null, 1];
+a[0] = a;
+b = [null, 2];
+b[0] = b;
+return a != b;''');
+      expect(program.run(), isTrue);
+    });
+
+    test('distinguishes missing keys from null values in cyclic maps', () {
+      Program program = ScrinyParser.parseProgram('''a = {"x": null};
+a["self"] = a;
+b = {"y": null};
+b["self"] = b;
+return a != b;''');
+      expect(program.run(), isTrue);
+    });
+
     test('evaluates 1 != 1', () {
       expect(
         ScrinyParser.tryParseProgram('1 != 1')?.run(),
