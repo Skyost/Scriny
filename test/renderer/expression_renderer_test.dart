@@ -43,6 +43,14 @@ void main() {
         expect(renderer.renderLiteral(literal), equals('42'));
       });
 
+      test('preserves numbers rendered in scientific notation', () {
+        for (String source in ['0.0000001', '1234567890123456789012.0']) {
+          Expression expression = ScrinyParser.parseExpression(source);
+          Expression rendered = ScrinyParser.parseExpression(renderer.renderExpression(expression));
+          expect(rendered.evaluate(EvaluationContext()), expression.evaluate(EvaluationContext()));
+        }
+      });
+
       test('renders string literal', () {
         StringLiteral literal = const StringLiteral(value: 'hello');
         expect(renderer.renderLiteral(literal), equals('"hello"'));
@@ -224,6 +232,33 @@ void main() {
           third: NumberLiteral(value: 2),
         );
         expect(renderer.renderTernary(expression), equals('true ? 1 : 2'));
+      });
+
+      test('preserves a nested ternary used as the condition', () {
+        ConditionalExpression expression = ConditionalExpression(
+          first: ScrinyParser.parseExpression('true ? false : true'),
+          second: const NumberLiteral(value: 1),
+          third: const NumberLiteral(value: 2),
+        );
+        String rendered = renderer.renderTernary(expression);
+        expect(rendered, '(true ? false : true) ? 1 : 2');
+        expect(ScrinyParser.parseProgram(rendered).run(), expression.evaluate(EvaluationContext()));
+      });
+
+      test('preserves right-associative ternaries without extra parentheses', () {
+        String source = 'false ? 1 : true ? 2 : 3';
+        expect(renderer.renderExpression(ScrinyParser.parseExpression(source)), source);
+      });
+
+      test('preserves assignments in the condition and the last branch', () {
+        ConditionalExpression expression = ConditionalExpression(
+          first: ScrinyParser.parseExpression('x = false'),
+          second: const NumberLiteral(value: 1),
+          third: ScrinyParser.parseExpression('y = 2'),
+        );
+        String rendered = renderer.renderTernary(expression);
+        expect(rendered, '(x = false) ? 1 : (y = 2)');
+        expect(ScrinyParser.parseProgram(rendered).run(), expression.evaluate(EvaluationContext()));
       });
     });
 

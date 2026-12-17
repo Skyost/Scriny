@@ -105,8 +105,17 @@ abstract class ExpressionRendererBase with ExpressionRenderer {
   String renderMemberAccess(MemberAccessExpression expression) => renderExpression(expression.object) + renderString('[') + renderExpression(expression.member) + renderString(']');
 
   /// Renders a ternary expression.
-  String renderTernary(TernaryExpression expression) =>
-      renderExpression(expression.first) + renderString(' ${expression.firstSymbol} ') + renderExpression(expression.second) + renderString(' ${expression.secondSymbol} ') + renderExpression(expression.third);
+  String renderTernary(TernaryExpression expression) {
+    Expression first = expression.first;
+    Expression third = expression.third;
+    if (first is TernaryExpression || first is AssignmentExpression) {
+      first = GroupingExpression(operand: first);
+    }
+    if (third is AssignmentExpression) {
+      third = GroupingExpression(operand: third);
+    }
+    return renderExpression(first) + renderString(' ${expression.firstSymbol} ') + renderExpression(expression.second) + renderString(' ${expression.secondSymbol} ') + renderExpression(third);
+  }
 
   /// Renders a binary expression.
   String renderBinary(BinaryExpression expression) => renderExpression(expression.left) + renderString(' ${expression.symbol} ') + renderExpression(expression.right);

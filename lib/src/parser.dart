@@ -133,7 +133,7 @@ final Parser<Expression> _expressionParser = () {
   Parser<NullLiteral> nullLiteral = _keyword(NullLiteral.keyword).map(
     (_) => const NullLiteral(),
   );
-  Parser<NumberLiteral> numberLiteral = (digit().plus() & (char('.') & digit().plus()).optional()).flatten().trim().map(
+  Parser<NumberLiteral> numberLiteral = (digit().plus() & (char('.') & digit().plus()).optional() & (anyOf('eE') & anyOf('+-').optional() & digit().plus()).optional()).flatten().trim().map(
     NumberLiteral.parse,
   );
   Parser<BooleanLiteral> booleanLiteral = [_keyword(BooleanLiteral.trueKeyword), _keyword(BooleanLiteral.falseKeyword)].toChoiceParser().map(
