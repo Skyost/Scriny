@@ -21,9 +21,10 @@ class Program {
   /// Parses an algorithm from a string.
   factory Program.parse(
     String algorithm, {
+    ParserOptions options = const ParserOptions(),
     EvaluationContext? evaluationContext,
   }) => Program(
-    statements: ScrinyParser.parseStatements(algorithm),
+    statements: ScrinyParser.parseStatements(algorithm, options: options),
     evaluationContext: evaluationContext,
   );
 

@@ -1,5 +1,6 @@
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/expressions/expression.dart';
+import 'package:scriny/src/expressions/identifier.dart';
 import 'package:scriny/src/functions/function.dart';
 import 'package:scriny/src/utils/utils.dart';
 
@@ -11,10 +12,14 @@ class FunctionCallExpression extends Expression {
   /// The arguments of the function.
   final List<Expression> arguments;
 
+  /// Rejects aliases when parsing with a function allowlist.
+  final bool requireMatchingIdentifier;
+
   /// Creates a new function call expression instance.
   const FunctionCallExpression({
     required this.callee,
     this.arguments = const [],
+    this.requireMatchingIdentifier = false,
   });
 
   @override
@@ -22,6 +27,9 @@ class FunctionCallExpression extends Expression {
     Object? function = callee.evaluate(evaluationContext);
     if (function is! EvaluableFunction) {
       throw ArgumentError('Evaluation of $callee does not return a function ($function).');
+    }
+    if (requireMatchingIdentifier && (callee is! IdentifierExpression || function.identifier != (callee as IdentifierExpression).identifier)) {
+      throw ArgumentError('Function aliases are disabled for restricted calls.');
     }
     return function.evaluateAndRun(arguments, evaluationContext);
   }
@@ -31,9 +39,9 @@ class FunctionCallExpression extends Expression {
     if (other is! FunctionCallExpression) {
       return super == other;
     }
-    return identical(this, other) || (callee == other.callee && equalsDeep(arguments, other.arguments));
+    return identical(this, other) || (requireMatchingIdentifier == other.requireMatchingIdentifier && callee == other.callee && equalsDeep(arguments, other.arguments));
   }
 
   @override
-  int get hashCode => Object.hash(callee, Object.hashAll(arguments));
+  int get hashCode => Object.hash(callee, Object.hashAll(arguments), requireMatchingIdentifier);
 }

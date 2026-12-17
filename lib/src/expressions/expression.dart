@@ -8,7 +8,7 @@ abstract class Expression {
   const Expression();
 
   /// Parses an expression from a string.
-  factory Expression.parse(String expression) => ScrinyParser.parseExpression(expression);
+  factory Expression.parse(String expression, {ParserOptions options = const ParserOptions()}) => ScrinyParser.parseExpression(expression, options: options);
 
   /// Evaluates the value of the current expression.
   Object? evaluate(EvaluationContext evaluationContext);

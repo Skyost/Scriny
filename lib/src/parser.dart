@@ -6,6 +6,52 @@ import 'package:scriny/src/program.dart';
 import 'package:scriny/src/statements/statements.dart';
 import 'package:scriny/src/utils/utils.dart';
 
+/// Selects which operations may appear in parsed code.
+class ParserOptions {
+  /// Whether variables and collection elements can be assigned.
+  final bool allowAssignments;
+
+  /// Whether the delete operator can be used.
+  final bool allowDelete;
+
+  /// Whether programs may contain statements.
+  final bool allowStatements;
+
+  /// Directly callable names. Null allows all calls, including indirect calls.
+  final Set<String>? allowedFunctions;
+
+  /// Allows all syntax by default.
+  const ParserOptions({
+    this.allowAssignments = true,
+    this.allowDelete = true,
+    this.allowStatements = true,
+    this.allowedFunctions,
+  });
+
+  /// Accepts only expressions without writes or deletions.
+  /// Only explicitly trusted functions should be enabled.
+  const ParserOptions.readOnly({Set<String> allowedFunctions = const {}})
+    : this(
+        allowAssignments: false,
+        allowDelete: false,
+        allowStatements: false,
+        allowedFunctions: allowedFunctions,
+      );
+
+  static final Expando<_Grammar> _grammars = Expando();
+
+  _Grammar get _grammar => _grammars[this] ??= _Grammar(this);
+}
+
+class _Grammar {
+  final ParserOptions options;
+  late final Parser<Expression> expression = _buildExpressionParser(options);
+  late final Parser<Expression> completeExpression = expression.end();
+  late final Parser<List<Statement>> statements = _buildStatementListParser(expression).end();
+
+  _Grammar(this.options);
+}
+
 /// A parser for expressions and statements.
 class ScrinyParser {
   /// Reserved keywords that cannot be used as identifiers.
@@ -28,24 +74,32 @@ class ScrinyParser {
   static bool isValidIdentifier(String identifier) => _identifier.end().accept(identifier);
 
   /// Parses an expression from a string.
-  static Expression parseExpression(String expression) => _parse(
-    parser: _expressionParser.end(),
+  static Expression parseExpression(String expression, {ParserOptions options = const ParserOptions()}) => _parse(
+    parser: options._grammar.completeExpression,
     source: expression,
   );
 
   /// Parses a list of statements from a string.
-  static List<Statement> parseStatements(String statements) => _parse(
-    parser: _statementListParser.end(),
-    source: statements,
-  );
+  static List<Statement> parseStatements(String statements, {ParserOptions options = const ParserOptions()}) {
+    if (!options.allowStatements) {
+      throw ScrinyParseException(source: statements, failure: Failure(statements, 0, 'Statements are disabled.'));
+    }
+    return _parse(parser: options._grammar.statements, source: statements);
+  }
 
   /// Parses an expression or a list of statements without executing it.
   static Program parseProgram(
     String expressionOrStatement, {
     EvaluationContext? evaluationContext,
+    ParserOptions options = const ParserOptions(),
   }) {
-    evaluationContext ??= EvaluationContext();
-    Result<Expression> parseExpressionResult = _expressionParser.end().parse(
+    if (!options.allowStatements) {
+      return Program(
+        statements: [ReturnStatement(value: parseExpression(expressionOrStatement, options: options))],
+        evaluationContext: evaluationContext,
+      );
+    }
+    Result<Expression> parseExpressionResult = options._grammar.completeExpression.parse(
       expressionOrStatement,
     );
     if (parseExpressionResult is Success) {
@@ -56,7 +110,7 @@ class ScrinyParser {
         evaluationContext: evaluationContext,
       );
     }
-    Result<List<Statement>> parseStatementsResult = _statementListParser.end().parse(expressionOrStatement);
+    Result<List<Statement>> parseStatementsResult = options._grammar.statements.parse(expressionOrStatement);
     if (parseStatementsResult is Success) {
       List<Statement> statements = parseStatementsResult.value;
       return Program(
@@ -64,18 +118,20 @@ class ScrinyParser {
         evaluationContext: evaluationContext,
       );
     }
-    throw _diagnose(expressionOrStatement, _statementListParser.end(), parseStatementsResult as Failure);
+    throw _diagnose(expressionOrStatement, options._grammar.statements, parseStatementsResult as Failure);
   }
 
   /// Parses an expression or a list of statements, returning null on failure.
   static Program? tryParseProgram(
     String expressionOrStatement, {
     EvaluationContext? evaluationContext,
+    ParserOptions options = const ParserOptions(),
     bool printErrors = false,
   }) {
     try {
       return parseProgram(
         expressionOrStatement,
+        options: options,
         evaluationContext: evaluationContext,
       );
     } catch (ex, stacktrace) {
@@ -130,8 +186,21 @@ final Parser<IdentifierExpression> _identifierLiteral = _identifier.trim().map(
   ),
 );
 
+/// Reports a disabled operator where it appears, even inside a skipped branch.
+Parser<String> _guard(Parser<String> parser, bool allowed, String message) {
+  if (allowed) {
+    return parser;
+  }
+  return parser.token().map(
+    (token) => throw ScrinyParseException(
+      source: token.buffer,
+      failure: Failure(token.buffer, token.start, message),
+    ),
+  );
+}
+
 /// A parser for expressions.
-final Parser<Expression> _expressionParser = () {
+Parser<Expression> _buildExpressionParser(ParserOptions options) {
   ExpressionBuilder<Expression> builder = ExpressionBuilder<Expression>();
 
   // An expression :
@@ -187,14 +256,17 @@ final Parser<Expression> _expressionParser = () {
     ..primitive(mapLiteral);
 
   // Accesses :
+  Set<String>? allowedFunctions = options.allowedFunctions;
+  Parser callStart = allowedFunctions == null ? char('(').trim() : char('(').token().trim();
   Parser<_PostfixOperator> postfixOpParser = [
     (char('[').trim() & expression & char(']').trim()).map(
       (values) => _IndexOperator(
         indexExpression: values[1] as Expression,
       ),
     ),
-    (char('(').trim() & expression.starSeparated(char(',').trim()).map((list) => list.elements) & char(')').trim()).map(
+    (callStart & expression.starSeparated(char(',').trim()).map((list) => list.elements) & char(')').trim()).map(
       (values) => _CallOperator(
+        start: allowedFunctions == null ? null : values[0],
         arguments: values[1] as List<Expression>,
       ),
     ),
@@ -203,7 +275,7 @@ final Parser<Expression> _expressionParser = () {
   builder.group().postfix(
     postfixOpParser,
     (target, operator) => switch (operator) {
-      _CallOperator() => FunctionCallExpression(callee: target, arguments: operator.arguments),
+      _CallOperator() => operator.call(target, allowedFunctions),
       _IndexOperator() => MemberAccessExpression(object: target, member: operator.indexExpression),
     },
   );
@@ -223,7 +295,7 @@ final Parser<Expression> _expressionParser = () {
       ),
     )
     ..prefix(
-      _keyword(DeleteExpression.delete),
+      _guard(_keyword(DeleteExpression.delete), options.allowDelete, 'Deletion is disabled.'),
       (_, operand) => DeleteExpression(
         operand: operand,
       ),
@@ -369,7 +441,7 @@ final Parser<Expression> _expressionParser = () {
 
   // Assignment expressions :
   builder.group().right(
-    char(AssignmentExpression.assign).trim(),
+    _guard(char(AssignmentExpression.assign).trim(), options.allowAssignments, 'Assignments are disabled.'),
     (left, _, right) => AssignmentExpression(
       left: left,
       right: right,
@@ -378,13 +450,10 @@ final Parser<Expression> _expressionParser = () {
 
   // Expression parser is ready to use.
   return builder.build();
-}();
+}
 
 /// A parser for statements.
-final Parser<List<Statement>> _statementListParser = () {
-  // An expression :
-  Parser<Expression> expression = _expressionParser;
-
+Parser<List<Statement>> _buildStatementListParser(Parser<Expression> expression) {
   // A statement :
   SettableParser<Statement> statement = undefined();
 
@@ -460,7 +529,7 @@ final Parser<List<Statement>> _statementListParser = () {
   );
 
   return statement.star();
-}();
+}
 
 /// Represents a postfix operator.
 sealed class _PostfixOperator {
@@ -481,11 +550,25 @@ class _IndexOperator extends _PostfixOperator {
 
 /// Represents a call operator.
 class _CallOperator extends _PostfixOperator {
+  /// The opening parenthesis when checking restricted calls.
+  final Token<String>? start;
+
   /// The arguments.
   final List<Expression> arguments;
 
   /// Creates a call operator instance.
   const _CallOperator({
     required this.arguments,
+    required this.start,
   });
+
+  FunctionCallExpression call(Expression target, Set<String>? allowedFunctions) {
+    if (allowedFunctions != null && (target is! IdentifierExpression || !allowedFunctions.contains(target.identifier))) {
+      throw ScrinyParseException(
+        source: start!.buffer,
+        failure: Failure(start!.buffer, start!.start, 'This function call is not allowed.'),
+      );
+    }
+    return FunctionCallExpression(callee: target, arguments: arguments, requireMatchingIdentifier: allowedFunctions != null);
+  }
 }
