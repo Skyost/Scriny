@@ -7,3 +7,4 @@ export 'identifier.dart';
 export 'literals/literals.dart';
 export 'ternaries/ternaries.dart';
 export 'unaries/unaries.dart';
+export 'visitor.dart';
