@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/accesses/member_access.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/expressions/identifier.dart';
@@ -17,8 +18,12 @@ class DeleteExpression extends UnaryExpression {
 
   @override
   Object? evaluate(EvaluationContext evaluationContext) {
+    // Check the returned value before removing it from the context or collection.
+    ExecutionBudget? budget = ExecutionBudget.current;
     if (operand is IdentifierExpression) {
-      return evaluationContext.removeIdentifierValue((operand as IdentifierExpression).identifier);
+      String identifier = (operand as IdentifierExpression).identifier;
+      budget?.checkValue(evaluationContext.getIdentifierValue(identifier));
+      return evaluationContext.removeIdentifierValue(identifier);
     }
     if (operand is MemberAccessExpression) {
       MemberAccessExpression memberAccessExpression = operand as MemberAccessExpression;
@@ -26,9 +31,14 @@ class DeleteExpression extends UnaryExpression {
       Object? collection = memberAccessExpression.object.evaluate(evaluationContext);
       Object? member = memberAccessExpression.member.evaluate(evaluationContext);
       if (collection is List) {
-        return member is int ? collection.removeAt(member) : collection.remove(member);
+        if (member is int) {
+          budget?.checkValue(collection[member]);
+          return collection.removeAt(member);
+        }
+        return collection.remove(member);
       }
       if (collection is Map) {
+        budget?.checkValue(collection[member]);
         return collection.remove(member);
       }
     }

@@ -39,6 +39,34 @@ void main() {
       expect(() => ScrinyParser.parseProgram('x[0]', evaluationContext: context).run(limits: limits), exceeds('maxCollectionLength'));
     });
 
+    test('checks the value returned by delete before removing it', () {
+      EvaluationContext context = EvaluationContext()
+        ..setIdentifierValue('x', [1, 2, 3])
+        ..setIdentifierValue('items', [
+          [1, 2, 3],
+        ])
+        ..setIdentifierValue('map', {
+          'x': [1, 2, 3],
+        });
+      for (String target in ['x', 'items[0]', 'map["x"]']) {
+        Program program = ScrinyParser.parseProgram('delete $target', evaluationContext: context);
+        expect(() => program.run(limits: limits), exceeds('maxCollectionLength'));
+        expect(program.run(), [1, 2, 3]);
+      }
+    });
+
+    test('shares limits with scripts called by a Dart function', () {
+      Program inner = ScrinyParser.parseProgram('for (x in [1, 2]) {}');
+      EvaluationContext context = EvaluationContext(
+        functions: [
+          EvaluableFunction.callback('run', (_) => inner.run(limits: const ExecutionLimits(maxIterations: 2))),
+        ],
+      );
+      Program outer = ScrinyParser.parseProgram('run(); run();', evaluationContext: context);
+      expect(() => outer.run(limits: limits), exceeds('maxIterations'));
+      expect(outer.run(), isNull);
+    });
+
     test('allows empty collections and loops at zero and rejects negative limits', () {
       Program program = ScrinyParser.parseProgram('for (i in []) {} return [];');
       expect(program.run(limits: const ExecutionLimits(maxIterations: 0, maxCollectionLength: 0)), isEmpty);
