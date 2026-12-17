@@ -450,8 +450,9 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
 
   // Assignment expressions :
   builder.group().right(
-    _guard(char(AssignmentExpression.assign).trim(), options.allowAssignments, 'Assignments are disabled.'),
-    (left, _, right) => AssignmentExpression(
+    _guard(AssignmentExpression.operators.map(string).toChoiceParser().trim(), options.allowAssignments, 'Assignments are disabled.'),
+    (left, symbol, right) => AssignmentExpression(
+      symbol: symbol,
       left: left,
       right: right,
     ),

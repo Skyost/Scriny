@@ -149,7 +149,7 @@ class _AnalysisVisitor extends ExpressionVisitor {
   @override
   void visitAssignment(AssignmentExpression expression) {
     hasAssignments = true;
-    if (expression.left is IdentifierExpression) {
+    if (expression.symbol == AssignmentExpression.assign && expression.left is IdentifierExpression) {
       visit(expression.right);
     } else {
       super.visitAssignment(expression);
