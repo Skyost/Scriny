@@ -5,6 +5,9 @@ sealed class TypeAcceptor {
   /// Creates a new type acceptor instance.
   const TypeAcceptor();
 
+  /// Accepts values matching the Dart type of a callback parameter.
+  static TypeAcceptor typed<T>() => _TypedTypeAcceptor<T>();
+
   /// Whether this type acceptor accepts the given [object].
   bool accept(Object? object);
 }
