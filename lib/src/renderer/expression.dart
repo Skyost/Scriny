@@ -56,26 +56,30 @@ abstract class ExpressionRendererBase with ExpressionRenderer {
   String renderLiteral(Literal literal) {
     Object? value = literal.value;
     if (value is List) {
-      String result = renderString('[');
+      StringBuffer result = StringBuffer(renderString('['));
       for (int i = 0; i < value.length; i++) {
-        result += renderLiteralValue(value[i]);
-        if (i < value.length - 1) {
-          result += renderString(', ');
+        if (i > 0) {
+          result.write(renderString(', '));
         }
+        result.write(renderLiteralValue(value[i]));
       }
-      result += renderString(']');
-      return result;
+      result.write(renderString(']'));
+      return result.toString();
     }
     if (value is Map) {
-      String result = renderString('{');
-      for (int i = 0; i < value.length; i++) {
-        result += renderLiteralValue(value.keys.elementAt(i)) + renderString(': ') + renderLiteralValue(value.values.elementAt(i));
-        if (i < value.length - 1) {
-          result += renderString(', ');
+      StringBuffer result = StringBuffer(renderString('{'));
+      bool first = true;
+      for (MapEntry entry in value.entries) {
+        if (!first) {
+          result.write(renderString(', '));
         }
+        first = false;
+        result.write(renderLiteralValue(entry.key));
+        result.write(renderString(': '));
+        result.write(renderLiteralValue(entry.value));
       }
-      result += renderString('}');
-      return result;
+      result.write(renderString('}'));
+      return result.toString();
     }
     return renderLiteralValue(value);
   }
@@ -90,15 +94,16 @@ abstract class ExpressionRendererBase with ExpressionRenderer {
 
   /// Renders a function call.
   String renderFunctionCall(FunctionCallExpression expression) {
-    String result = renderExpression(expression.callee) + renderString('(');
+    StringBuffer result = StringBuffer(renderExpression(expression.callee));
+    result.write(renderString('('));
     for (int i = 0; i < expression.arguments.length; i++) {
-      result += renderExpression(expression.arguments[i]);
-      if (i < expression.arguments.length - 1) {
-        result += renderString(', ');
+      if (i > 0) {
+        result.write(renderString(', '));
       }
+      result.write(renderExpression(expression.arguments[i]));
     }
-    result += renderString(')');
-    return result;
+    result.write(renderString(')'));
+    return result.toString();
   }
 
   /// Renders a member access.

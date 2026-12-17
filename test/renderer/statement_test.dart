@@ -15,6 +15,12 @@ void main() {
         expect(renderer.renderBlock(statements), equals(''));
       });
 
+      test('respects custom separators in blocks, calls and collections', () {
+        DefaultStatementRenderer customRenderer = const DefaultStatementRenderer(expressionRenderer: _CustomExpressionRenderer());
+        List<Statement> statements = ScrinyParser.parseStatements('print([1, 2], {"b": 3, "a": 4}); return 42;');
+        expect(customRenderer.renderBlock(statements, indentation: '  '), '  print([1 | 2] | {"b" = 3 | "a" = 4}); /   return 42;');
+      });
+
       test('renders single statement block', () {
         List<Statement> statements = [
           const ExpressionStatement(
@@ -370,4 +376,16 @@ void main() {
       });
     });
   });
+}
+
+class _CustomExpressionRenderer extends DefaultExpressionRenderer {
+  const _CustomExpressionRenderer();
+
+  @override
+  String renderString(String string) => switch (string) {
+    ', ' => ' | ',
+    ': ' => ' = ',
+    '\n' => ' / ',
+    _ => string,
+  };
 }

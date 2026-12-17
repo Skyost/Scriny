@@ -96,6 +96,12 @@ void main() {
         MapLiteral literal = const MapLiteral(value: {});
         expect(renderer.renderLiteral(literal), equals('{}'));
       });
+
+      test('preserves entry order and nested values in large maps', () {
+        List<String> entries = List.generate(1000, (i) => '"key${1000 - i}": [$i, null]');
+        String source = '{${entries.join(', ')}}';
+        expect(renderer.renderExpression(ScrinyParser.parseExpression(source)), source);
+      });
     });
 
     group('renderFunctionCall', () {

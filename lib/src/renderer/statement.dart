@@ -26,14 +26,14 @@ class DefaultStatementRenderer with StatementRenderer {
 
   @override
   String renderBlock(List<Statement> statements, {String indentation = ''}) {
-    String result = '';
+    StringBuffer result = StringBuffer();
     for (int i = 0; i < statements.length; i++) {
-      result += renderStatement(statements[i], indentation: indentation);
-      if (i < statements.length - 1) {
-        result += renderString('\n');
+      if (i > 0) {
+        result.write(renderString('\n'));
       }
+      result.write(renderStatement(statements[i], indentation: indentation));
     }
-    return result;
+    return result.toString();
   }
 
   @override
