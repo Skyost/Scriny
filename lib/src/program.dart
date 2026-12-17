@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/parser.dart';
 import 'package:scriny/src/renderer/statement.dart';
@@ -29,7 +30,9 @@ class Program {
   );
 
   /// Runs the algorithm.
-  Object? run() {
+  Object? run({ExecutionLimits? limits}) => limits == null ? _run() : ExecutionBudget.run(limits, _run);
+
+  Object? _run() {
     RunResult? result = statements.run(evaluationContext);
     return result is ReturnResult ? result.value : null;
   }

@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/expressions/expression.dart';
 import 'package:scriny/src/program.dart';
@@ -33,7 +34,9 @@ class WhileStatement extends Statement {
       return conditionResult;
     }
 
+    ExecutionBudget? budget = ExecutionBudget.current;
     while (shouldContinue()) {
+      budget?.countIteration();
       RunResult? result = body.run(evaluationContext);
       if (result is BreakResult) {
         break;

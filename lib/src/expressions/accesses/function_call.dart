@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/expressions/expression.dart';
 import 'package:scriny/src/expressions/identifier.dart';
@@ -31,7 +32,9 @@ class FunctionCallExpression extends Expression {
     if (requireMatchingIdentifier && (callee is! IdentifierExpression || function.identifier != (callee as IdentifierExpression).identifier)) {
       throw ArgumentError('Function aliases are disabled for restricted calls.');
     }
-    return function.evaluateAndRun(arguments, evaluationContext);
+    Object? result = function.evaluateAndRun(arguments, evaluationContext);
+    ExecutionBudget.current?.checkValue(result);
+    return result;
   }
 
   @override

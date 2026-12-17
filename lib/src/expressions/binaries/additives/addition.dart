@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/binaries/additives/group.dart';
 import 'package:scriny/src/expressions/binaries/binary.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
@@ -26,10 +27,20 @@ class AdditionExpression extends BinaryExpression with InAdditiveGroup {
       return leftValue + rightValue;
     }
     if (leftValue is List && rightValue is List) {
+      ExecutionBudget.current?.checkLength(leftValue.length + rightValue.length);
       return [...leftValue, ...rightValue];
     }
     if (leftValue is Map && rightValue is Map) {
-      return {...leftValue, ...rightValue};
+      ExecutionBudget? budget = ExecutionBudget.current;
+      if (budget == null) {
+        return {...leftValue, ...rightValue};
+      }
+      Map result = {...leftValue};
+      for (MapEntry entry in rightValue.entries) {
+        budget.checkInsertion(result, entry.key);
+        result[entry.key] = entry.value;
+      }
+      return result;
     }
     throw ArgumentError('Cannot add these values : $leftValue and $rightValue.');
   }

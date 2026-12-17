@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/expressions/expression.dart';
 import 'package:scriny/src/expressions/identifier.dart';
@@ -41,7 +42,9 @@ class ForStatement extends Statement {
     Object? oldValue = shouldRestore ? identifier.evaluate(evaluationContext) : null;
     bool assigned = false;
     try {
+      ExecutionBudget? budget = ExecutionBudget.current;
       for (Object? value in collectionResult) {
+        budget?.countIteration();
         evaluationContext.setIdentifierValue(identifier.identifier, value);
         assigned = true;
         RunResult? result = body.run(evaluationContext);

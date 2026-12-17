@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/functions/function.dart';
 import 'package:scriny/src/utils/type_acceptor.dart';
 
@@ -44,10 +45,12 @@ class RangeFunction extends EvaluableFunction {
       throw ArgumentError('The arguments of range must be finite numbers.');
     }
 
+    ExecutionBudget? budget = ExecutionBudget.current;
     List<num> result = [];
     bool ascending = step > 0;
     num i = start;
     while (ascending ? i < stop : i > stop) {
+      budget?.checkLength(result.length + 1);
       result.add(i);
       num next = i + step;
       // Rounding and integer overflow can prevent the loop from reaching its bound.

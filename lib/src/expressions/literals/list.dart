@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/expressions/literals/literal.dart';
 import 'package:scriny/src/utils/utils.dart';
@@ -10,9 +11,12 @@ class ListLiteral extends Literal<List> {
   });
 
   @override
-  List evaluate(EvaluationContext evaluationContext) => [
-    for (final value in value) value.evaluate(evaluationContext),
-  ];
+  List evaluate(EvaluationContext evaluationContext) {
+    ExecutionBudget.current?.checkLength(value.length);
+    return [
+      for (final value in value) value.evaluate(evaluationContext),
+    ];
+  }
 
   @override
   bool operator ==(Object other) {

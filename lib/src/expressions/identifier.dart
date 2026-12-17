@@ -1,4 +1,5 @@
 import 'package:scriny/src/exceptions/unknown_identifier.dart';
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/expressions/expression.dart';
 
@@ -18,6 +19,7 @@ class IdentifierExpression extends Expression {
     if (value == null && !evaluationContext.hasIdentifierValue(identifier)) {
       throw UnknownIdentifierException(identifier);
     }
+    ExecutionBudget.current?.checkValue(value);
     return value;
   }
 

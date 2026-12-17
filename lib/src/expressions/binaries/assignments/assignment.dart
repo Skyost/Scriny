@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/accesses/member_access.dart';
 import 'package:scriny/src/expressions/binaries/assignments/group.dart';
 import 'package:scriny/src/expressions/binaries/binary.dart';
@@ -32,6 +33,7 @@ class AssignmentExpression extends BinaryExpression with InAssignmentGroup {
           return evaluatedValue;
         }
         if (evaluatedObject is Map) {
+          ExecutionBudget.current?.checkInsertion(evaluatedObject, evaluatedMember);
           evaluatedObject[evaluatedMember] = evaluatedValue;
           return evaluatedValue;
         }

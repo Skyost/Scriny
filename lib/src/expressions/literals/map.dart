@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/expressions/literals/literal.dart';
 import 'package:scriny/src/utils/utils.dart';
@@ -10,9 +11,12 @@ class MapLiteral extends Literal<Map> {
   });
 
   @override
-  Map evaluate(EvaluationContext evaluationContext) => {
-    for (final key in value.keys) key.evaluate(evaluationContext): value[key].evaluate(evaluationContext),
-  };
+  Map evaluate(EvaluationContext evaluationContext) {
+    ExecutionBudget.current?.checkLength(value.length);
+    return {
+      for (final key in value.keys) key.evaluate(evaluationContext): value[key].evaluate(evaluationContext),
+    };
+  }
 
   @override
   bool operator ==(Object other) {

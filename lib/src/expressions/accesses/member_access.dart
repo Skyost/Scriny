@@ -1,3 +1,4 @@
+import 'package:scriny/src/execution_limits.dart';
 import 'package:scriny/src/expressions/evaluation_context.dart';
 import 'package:scriny/src/expressions/expression.dart';
 
@@ -17,6 +18,12 @@ class MemberAccessExpression extends Expression {
 
   @override
   Object? evaluate(EvaluationContext evaluationContext) {
+    Object? result = _read(evaluationContext);
+    ExecutionBudget.current?.checkValue(result);
+    return result;
+  }
+
+  Object? _read(EvaluationContext evaluationContext) {
     Object? evaluatedObject = object.evaluate(evaluationContext);
     Object? evaluatedMember = member.evaluate(evaluationContext);
     if (evaluatedObject is List) {

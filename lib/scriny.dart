@@ -3,6 +3,7 @@
 library;
 
 export 'src/exceptions/exceptions.dart';
+export 'src/execution_limits.dart' show ExecutionLimits, ExecutionLimitException;
 export 'src/expressions/expressions.dart';
 export 'src/functions/functions.dart';
 export 'src/parser.dart';
