@@ -83,9 +83,12 @@ class DefaultStatementRenderer with StatementRenderer {
     String result = renderString('${IfStatement.ifKeyword} (') + expressionRenderer.renderExpression(statement.condition) + renderString(') {\n');
     result += renderBlock(statement.thenBranch, indentation: '$indentation  ');
     result += renderString('\n$indentation}');
-    if (statement.elseBranch != null) {
+    List<Statement>? elseBranch = statement.elseBranch;
+    if (elseBranch case [IfStatement nested]) {
+      result += renderString(' else ') + renderIfStatement(nested, indentation: indentation);
+    } else if (elseBranch != null) {
       result += renderString(' else {\n');
-      result += renderBlock(statement.elseBranch!, indentation: '$indentation  ');
+      result += renderBlock(elseBranch, indentation: '$indentation  ');
       result += renderString('\n$indentation}');
     }
     return result;

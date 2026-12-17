@@ -35,15 +35,18 @@ class ForStatement extends Statement {
   @override
   RunResult? run(EvaluationContext evaluationContext) {
     Object? collectionResult = collection.evaluate(evaluationContext);
-    if (collectionResult is! List) {
-      throw Exception('Can only iterate over a list.');
-    }
+    // Snapshot the keys so the loop body can add or remove entries.
+    Iterable<Object?> values = switch (collectionResult) {
+      List list => list,
+      Map map => map.keys.toList(growable: false),
+      _ => throw ArgumentError('Can only iterate over a list or a map.'),
+    };
     bool shouldRestore = evaluationContext.hasIdentifierValue(identifier.identifier);
     Object? oldValue = shouldRestore ? identifier.evaluate(evaluationContext) : null;
     bool assigned = false;
     try {
       ExecutionBudget? budget = ExecutionBudget.current;
-      for (Object? value in collectionResult) {
+      for (Object? value in values) {
         budget?.countIteration();
         evaluationContext.setIdentifierValue(identifier.identifier, value);
         assigned = true;

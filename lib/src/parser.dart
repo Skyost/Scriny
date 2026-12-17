@@ -498,11 +498,18 @@ Parser<List<Statement>> _buildStatementListParser(Parser<Expression> expression)
   Parser<List<Statement>> block = (char('{').trim() & statement.star() & char('}').trim()).map(
     (value) => value[1],
   );
-  Parser<IfStatement> ifStatement = (_keyword(IfStatement.ifKeyword) & char('(').trim() & expression & char(')').trim() & block & (_keyword(IfStatement.elseKeyword) & block).optional()).map(
-    (value) => IfStatement(
-      condition: value[2],
-      thenBranch: value[4],
-      elseBranch: value[5] == null ? null : value[5][1],
+  SettableParser<IfStatement> ifStatement = undefined();
+  Parser<List<Statement>> elseBranch = [
+    block,
+    ifStatement.map<List<Statement>>((value) => [value]),
+  ].toChoiceParser();
+  ifStatement.set(
+    (_keyword(IfStatement.ifKeyword) & char('(').trim() & expression & char(')').trim() & block & (_keyword(IfStatement.elseKeyword) & elseBranch).optional()).map(
+      (value) => IfStatement(
+        condition: value[2],
+        thenBranch: value[4],
+        elseBranch: value[5] == null ? null : value[5][1],
+      ),
     ),
   );
   Parser<WhileStatement> whileStatement = (_keyword(WhileStatement.keyword) & char('(').trim() & expression & char(')').trim() & block).map(
@@ -520,7 +527,7 @@ Parser<List<Statement>> _buildStatementListParser(Parser<Expression> expression)
   );
 
   statement.set(
-    [
+    <Parser<Statement>>[
       ifStatement,
       whileStatement,
       forStatement,
