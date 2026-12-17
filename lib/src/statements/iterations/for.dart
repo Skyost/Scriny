@@ -39,26 +39,28 @@ class ForStatement extends Statement {
     }
     bool shouldRestore = evaluationContext.hasIdentifierValue(identifier.identifier);
     Object? oldValue = shouldRestore ? identifier.evaluate(evaluationContext) : null;
-    void onReturn() {
-      if (shouldRestore) {
-        evaluationContext.setIdentifierValue(identifier.identifier, oldValue);
-      } else {
-        evaluationContext.removeIdentifierValue(identifier.identifier);
+    bool assigned = false;
+    try {
+      for (Object? value in collectionResult) {
+        evaluationContext.setIdentifierValue(identifier.identifier, value);
+        assigned = true;
+        RunResult? result = body.run(evaluationContext);
+        if (result is BreakResult) {
+          break;
+        } else if (result is ReturnResult) {
+          return result;
+        }
+      }
+      return null;
+    } finally {
+      if (assigned) {
+        if (shouldRestore) {
+          evaluationContext.setIdentifierValue(identifier.identifier, oldValue);
+        } else {
+          evaluationContext.removeIdentifierValue(identifier.identifier);
+        }
       }
     }
-
-    for (Object? value in collectionResult) {
-      evaluationContext.setIdentifierValue(identifier.identifier, value);
-      RunResult? result = body.run(evaluationContext);
-      if (result is BreakResult) {
-        break;
-      } else if (result is ReturnResult) {
-        onReturn();
-        return result;
-      }
-    }
-    onReturn();
-    return null;
   }
 
   @override
