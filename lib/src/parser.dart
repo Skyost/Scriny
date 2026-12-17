@@ -125,7 +125,7 @@ final Parser<Expression> _expressionParser = () {
   ExpressionBuilder<Expression> builder = ExpressionBuilder<Expression>();
 
   // An expression :
-  SettableParser<Expression> expression = undefined();
+  Parser<Expression> expression = builder.loopback;
 
   // Literals :
   Parser<NullLiteral> nullLiteral = string(NullLiteral.keyword).trim().map(
@@ -159,7 +159,7 @@ final Parser<Expression> _expressionParser = () {
   );
 
   // Grouping expressions :
-  builder.group().wrapper(
+  builder.wrapper(
     char('(').trim(),
     char(')').trim(),
     (_, value, _) => GroupingExpression(
@@ -367,8 +367,7 @@ final Parser<Expression> _expressionParser = () {
   );
 
   // Expression parser is ready to use.
-  expression.set(builder.build());
-  return expression;
+  return builder.build();
 }();
 
 /// A parser for statements.
