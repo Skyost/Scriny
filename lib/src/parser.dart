@@ -46,8 +46,8 @@ class ParserOptions {
 class _Grammar {
   final ParserOptions options;
   late final Parser<Expression> expression = _buildExpressionParser(options);
-  late final Parser<Expression> completeExpression = expression.end();
-  late final Parser<List<Statement>> statements = _buildStatementListParser(expression).end();
+  late final Parser<Expression> completeExpression = expression.trim(_spacing).end();
+  late final Parser<List<Statement>> statements = _buildStatementListParser(expression).trim(_spacing).end();
 
   _Grammar(this.options);
 }
@@ -170,8 +170,21 @@ class ScrinyParser {
   }
 }
 
+/// Whitespace and comments can appear between any two tokens.
+final Parser<void> _spacing = [
+  whitespace(),
+  string('//') & noneOf('\r\n').star(),
+  string('/*') & any(message: 'Unterminated block comment.').starLazy(string('*/')) & string('*/'),
+].toChoiceParser();
+
+/// Consume spacing once per matched token, instead of before every alternative.
+/// The outer parsers handle any leading spacing.
+extension _TokenParser<T> on Parser<T> {
+  Parser<T> _lexeme() => trim(failure(), _spacing);
+}
+
 /// A parser for a keyword followed by an identifier boundary.
-Parser<String> _keyword(String keyword) => string(keyword).skip(after: word().not()).trim();
+Parser<String> _keyword(String keyword) => string(keyword).skip(after: word().not())._lexeme();
 
 /// A parser for identifiers.
 final Parser<String> _identifier = (letter() & word().star()).flatten().where(
@@ -180,7 +193,7 @@ final Parser<String> _identifier = (letter() & word().star()).flatten().where(
 );
 
 /// A parser for identifier expressions.
-final Parser<IdentifierExpression> _identifierLiteral = _identifier.trim().map(
+final Parser<IdentifierExpression> _identifierLiteral = _identifier._lexeme().map(
   (value) => IdentifierExpression(
     identifier: value,
   ),
@@ -210,23 +223,23 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
   Parser<NullLiteral> nullLiteral = _keyword(NullLiteral.keyword).map(
     (_) => const NullLiteral(),
   );
-  Parser<NumberLiteral> numberLiteral = (digit().plus() & (char('.') & digit().plus()).optional() & (anyOf('eE') & anyOf('+-').optional() & digit().plus()).optional()).flatten().trim().map(
+  Parser<NumberLiteral> numberLiteral = (digit().plus() & (char('.') & digit().plus()).optional() & (anyOf('eE') & anyOf('+-').optional() & digit().plus()).optional()).flatten()._lexeme().map(
     NumberLiteral.parse,
   );
   Parser<BooleanLiteral> booleanLiteral = [_keyword(BooleanLiteral.trueKeyword), _keyword(BooleanLiteral.falseKeyword)].toChoiceParser().map(
     BooleanLiteral.parse,
   );
-  Parser<StringLiteral> stringLiteral = (char('"') & char('"').neg().star().flatten() & char('"')).trim().map(
+  Parser<StringLiteral> stringLiteral = (char('"') & char('"').neg().star().flatten() & char('"'))._lexeme().map(
     (value) => StringLiteral(
       value: value[1],
     ),
   );
-  Parser<ListLiteral> listLiteral = (char('[').trim() & expression.starSeparated(char(',').trim()).map((list) => list.elements) & char(']').trim()).map(
+  Parser<ListLiteral> listLiteral = (char('[')._lexeme() & expression.starSeparated(char(',')._lexeme()).map((list) => list.elements) & char(']')._lexeme()).map(
     (values) => ListLiteral(
       value: values[1],
     ),
   );
-  Parser<MapLiteral> mapLiteral = (char('{').trim() & (expression.trim() & char(':').trim() & expression).starSeparated(char(',').trim()).map((list) => list.elements) & char('}').trim()).map(
+  Parser<MapLiteral> mapLiteral = (char('{')._lexeme() & (expression & char(':')._lexeme() & expression).starSeparated(char(',')._lexeme()).map((list) => list.elements) & char('}')._lexeme()).map(
     (values) {
       List<List> pairs = values[1] as List<List>;
       return MapLiteral(
@@ -239,8 +252,8 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
 
   // Grouping expressions :
   builder.wrapper(
-    char('(').trim(),
-    char(')').trim(),
+    char('(')._lexeme(),
+    char(')')._lexeme(),
     (_, value, _) => GroupingExpression(
       operand: value,
     ),
@@ -257,14 +270,14 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
 
   // Accesses :
   Set<String>? allowedFunctions = options.allowedFunctions;
-  Parser callStart = allowedFunctions == null ? char('(').trim() : char('(').token().trim();
+  Parser callStart = allowedFunctions == null ? char('(')._lexeme() : char('(').token()._lexeme();
   Parser<_PostfixOperator> postfixOpParser = [
-    (char('[').trim() & expression & char(']').trim()).map(
+    (char('[')._lexeme() & expression & char(']')._lexeme()).map(
       (values) => _IndexOperator(
         indexExpression: values[1] as Expression,
       ),
     ),
-    (callStart & expression.starSeparated(char(',').trim()).map((list) => list.elements) & char(')').trim()).map(
+    (callStart & expression.starSeparated(char(',')._lexeme()).map((list) => list.elements) & char(')')._lexeme()).map(
       (values) => _CallOperator(
         start: allowedFunctions == null ? null : values[0],
         arguments: values[1] as List<Expression>,
@@ -283,13 +296,13 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
   // Unary expressions :
   builder.group()
     ..prefix(
-      char(MinusExpression.minus).trim(),
+      char(MinusExpression.minus)._lexeme(),
       (_, operand) => MinusExpression(
         operand: operand,
       ),
     )
     ..prefix(
-      char(NotExpression.not).trim(),
+      char(NotExpression.not)._lexeme(),
       (_, operand) => NotExpression(
         operand: operand,
       ),
@@ -303,7 +316,7 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
 
   // Power expressions :
   builder.group().right(
-    char(ExponentiationExpression.power).trim(),
+    char(ExponentiationExpression.power)._lexeme(),
     (left, _, right) => ExponentiationExpression(
       left: left,
       right: right,
@@ -313,28 +326,28 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
   // Multiplicative expressions :
   builder.group()
     ..left(
-      char(MultiplicationExpression.times).trim(),
+      char(MultiplicationExpression.times)._lexeme(),
       (left, _, right) => MultiplicationExpression(
         left: left,
         right: right,
       ),
     )
     ..left(
-      char(DivisionExpression.divide).trim(),
+      char(DivisionExpression.divide)._lexeme(),
       (left, _, right) => DivisionExpression(
         left: left,
         right: right,
       ),
     )
     ..left(
-      char(RemainderExpression.modulus).trim(),
+      char(RemainderExpression.modulus)._lexeme(),
       (left, _, right) => RemainderExpression(
         left: left,
         right: right,
       ),
     )
     ..left(
-      string(IntegerDivisionExpression.quotient).trim(),
+      string(IntegerDivisionExpression.quotient)._lexeme(),
       (left, _, right) => IntegerDivisionExpression(
         left: left,
         right: right,
@@ -344,14 +357,14 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
   // Additive expressions :
   builder.group()
     ..left(
-      char(AdditionExpression.plus).trim(),
+      char(AdditionExpression.plus)._lexeme(),
       (left, _, right) => AdditionExpression(
         left: left,
         right: right,
       ),
     )
     ..left(
-      char(SubtractionExpression.minus).trim(),
+      char(SubtractionExpression.minus)._lexeme(),
       (left, _, right) => SubtractionExpression(
         left: left,
         right: right,
@@ -361,28 +374,28 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
   // Relational expressions :
   builder.group()
     ..left(
-      string(SuperiorOrEqualExpression.superiorOrEqual).trim(),
+      string(SuperiorOrEqualExpression.superiorOrEqual)._lexeme(),
       (left, _, right) => SuperiorOrEqualExpression(
         left: left,
         right: right,
       ),
     )
     ..left(
-      string(InferiorOrEqualExpression.inferiorOrEqual).trim(),
+      string(InferiorOrEqualExpression.inferiorOrEqual)._lexeme(),
       (left, _, right) => InferiorOrEqualExpression(
         left: left,
         right: right,
       ),
     )
     ..left(
-      char(SuperiorExpression.superior).trim(),
+      char(SuperiorExpression.superior)._lexeme(),
       (left, _, right) => SuperiorExpression(
         left: left,
         right: right,
       ),
     )
     ..left(
-      char(InferiorExpression.inferior).trim(),
+      char(InferiorExpression.inferior)._lexeme(),
       (left, _, right) => InferiorExpression(
         left: left,
         right: right,
@@ -399,14 +412,14 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
   // Equality expressions :
   builder.group()
     ..left(
-      string(EqualityExpression.equal).trim(),
+      string(EqualityExpression.equal)._lexeme(),
       (left, _, right) => EqualityExpression(
         left: left,
         right: right,
       ),
     )
     ..left(
-      string(InequalityExpression.different).trim(),
+      string(InequalityExpression.different)._lexeme(),
       (left, _, right) => InequalityExpression(
         left: left,
         right: right,
@@ -415,14 +428,14 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
 
   // Logical expressions :
   builder.group().left(
-    string(AndExpression.and).trim(),
+    string(AndExpression.and)._lexeme(),
     (left, _, right) => AndExpression(
       left: left,
       right: right,
     ),
   );
   builder.group().left(
-    string(OrExpression.or).trim(),
+    string(OrExpression.or)._lexeme(),
     (left, _, right) => OrExpression(
       left: left,
       right: right,
@@ -431,7 +444,7 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
 
   // Null-coalescing expressions :
   builder.group().right(
-    string(CoalescingExpression.coalesce).trim(),
+    string(CoalescingExpression.coalesce)._lexeme(),
     (left, _, right) => CoalescingExpression(
       left: left,
       right: right,
@@ -440,7 +453,7 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
 
   // Conditional expressions :
   builder.group().right(
-    (char(ConditionalExpression.conditionSeparator).trim() & expression & char(ConditionalExpression.expressionsSeparator).trim()).map((values) => values[1] as Expression),
+    (char(ConditionalExpression.conditionSeparator)._lexeme() & expression & char(ConditionalExpression.expressionsSeparator)._lexeme()).map((values) => values[1] as Expression),
     (first, second, third) => ConditionalExpression(
       first: first,
       second: second,
@@ -450,7 +463,7 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
 
   // Assignment expressions :
   builder.group().right(
-    _guard(AssignmentExpression.operators.map(string).toChoiceParser().trim(), options.allowAssignments, 'Assignments are disabled.'),
+    _guard(AssignmentExpression.operators.map(string).toChoiceParser()._lexeme(), options.allowAssignments, 'Assignments are disabled.'),
     (left, symbol, right) => AssignmentExpression(
       symbol: symbol,
       left: left,
@@ -499,13 +512,13 @@ Parser<List<Statement>> _buildStatementListParser(Parser<Expression> expression)
                 breakStatement,
                 expressionStatement,
               ].toChoiceParser() &
-              char(';').trim())
+              char(';')._lexeme())
           .map(
             (value) => value[0],
           );
 
   // Blocks :
-  Parser<List<Statement>> block = (char('{').trim() & statement.star() & char('}').trim()).map(
+  Parser<List<Statement>> block = (char('{')._lexeme() & statement.star() & char('}')._lexeme()).map(
     (value) => value[1],
   );
   SettableParser<IfStatement> ifStatement = undefined();
@@ -514,7 +527,7 @@ Parser<List<Statement>> _buildStatementListParser(Parser<Expression> expression)
     ifStatement.map<List<Statement>>((value) => [value]),
   ].toChoiceParser();
   ifStatement.set(
-    (_keyword(IfStatement.ifKeyword) & char('(').trim() & expression & char(')').trim() & block & (_keyword(IfStatement.elseKeyword) & elseBranch).optional()).map(
+    (_keyword(IfStatement.ifKeyword) & char('(')._lexeme() & expression & char(')')._lexeme() & block & (_keyword(IfStatement.elseKeyword) & elseBranch).optional()).map(
       (value) => IfStatement(
         condition: value[2],
         thenBranch: value[4],
@@ -522,13 +535,13 @@ Parser<List<Statement>> _buildStatementListParser(Parser<Expression> expression)
       ),
     ),
   );
-  Parser<WhileStatement> whileStatement = (_keyword(WhileStatement.keyword) & char('(').trim() & expression & char(')').trim() & block).map(
+  Parser<WhileStatement> whileStatement = (_keyword(WhileStatement.keyword) & char('(')._lexeme() & expression & char(')')._lexeme() & block).map(
     (value) => WhileStatement(
       condition: value[2],
       body: value[4],
     ),
   );
-  Parser<ForStatement> forStatement = (_keyword(ForStatement.keyword) & char('(').trim() & _identifierLiteral & _keyword(ForStatement.identifierSeparator) & expression & char(')').trim() & block).map(
+  Parser<ForStatement> forStatement = (_keyword(ForStatement.keyword) & char('(')._lexeme() & _identifierLiteral & _keyword(ForStatement.identifierSeparator) & expression & char(')')._lexeme() & block).map(
     (value) => ForStatement(
       identifier: value[2],
       collection: value[4],
