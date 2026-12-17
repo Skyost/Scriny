@@ -14,10 +14,11 @@ class IdentifierExpression extends Expression {
 
   @override
   Object? evaluate(EvaluationContext evaluationContext) {
-    if (!evaluationContext.hasIdentifierValue(identifier)) {
+    Object? value = evaluationContext.getIdentifierValue(identifier);
+    if (value == null && !evaluationContext.hasIdentifierValue(identifier)) {
       throw UnknownIdentifierException(identifier);
     }
-    return evaluationContext.getIdentifierValue(identifier);
+    return value;
   }
 
   @override
