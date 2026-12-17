@@ -16,7 +16,7 @@ class MemberAccessExpression extends Expression {
   });
 
   @override
-  Object evaluate(EvaluationContext evaluationContext) {
+  Object? evaluate(EvaluationContext evaluationContext) {
     Object? evaluatedObject = object.evaluate(evaluationContext);
     Object? evaluatedMember = member.evaluate(evaluationContext);
     if (evaluatedObject is List) {

@@ -3,6 +3,16 @@ import 'package:test/test.dart';
 
 void main() {
   group('CollectionAccessExpression', () {
+    test('returns null for null list and map elements', () {
+      expect(ScrinyParser.parseProgram('[null][0]').run(), isNull);
+      expect(ScrinyParser.parseProgram('{"x": null}["x"]').run(), isNull);
+    });
+    test('returns null for a missing map key', () {
+      expect(ScrinyParser.parseProgram('{}["missing"] == null').run(), isTrue);
+    });
+    test('still rejects out-of-range list indices', () {
+      expect(ScrinyParser.parseProgram('[null][1]').run, throwsRangeError);
+    });
     test('accesses list element', () {
       EvaluationContext evaluationContext = EvaluationContext(
         constants: {

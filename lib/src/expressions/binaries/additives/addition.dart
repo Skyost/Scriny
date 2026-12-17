@@ -26,7 +26,7 @@ class AdditionExpression extends BinaryExpression with InAdditiveGroup {
       return leftValue + rightValue;
     }
     if (leftValue is List && rightValue is List) {
-      return leftValue + rightValue;
+      return [...leftValue, ...rightValue];
     }
     if (leftValue is Map && rightValue is Map) {
       return {...leftValue, ...rightValue};
