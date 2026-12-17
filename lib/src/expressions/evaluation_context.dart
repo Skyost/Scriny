@@ -89,13 +89,13 @@ class EvaluationContext {
 
   /// Sets an [identifier] value.
   Object? setIdentifierValue(String identifier, Object? value, {bool constant = false}) {
-    if (!ScrinyParser.isValidIdentifier(identifier)) {
+    _Value? currentValue = _values[identifier];
+    if (currentValue == null && !ScrinyParser.isValidIdentifier(identifier)) {
       throw ArgumentError('Invalid identifier : $identifier.');
     }
     if (!isVariableValueValid(value)) {
       throw ArgumentError('Invalid value : $value.');
     }
-    _Value? currentValue = _values[identifier];
     if (currentValue?.constant == true) {
       throw ArgumentError('Cannot modify a constant : $identifier.');
     }
