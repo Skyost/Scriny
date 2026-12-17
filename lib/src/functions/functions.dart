@@ -1,6 +1,7 @@
 export 'exponential/exp.dart';
 export 'exponential/log.dart';
 export 'function.dart';
+export 'groups.dart';
 export 'other/abs.dart';
 export 'other/ceil.dart';
 export 'other/floor.dart';
