@@ -38,29 +38,38 @@ void main(List<String> args) {
     help: 'Prints this help message.',
     negatable: false,
   );
-  ArgResults results = parser.parse(args);
+  ArgResults results;
+  try {
+    results = parser.parse(args);
+  } on FormatException catch (ex) {
+    stderr.writeln(ex.message);
+    exitCode = -1;
+    return;
+  }
   if (results.flag('help')) {
     stdout.writeln(parser.usage);
     return;
   }
 
-  String? content = results.option('code') ?? results.option('string');
-  if (results.option('file') != null) {
-    File file = File(results.option('file')!);
-    if (file.existsSync()) {
-      content = file.readAsStringSync();
-    } else {
-      stderr.writeln('File "${results.option('file')}" does not exist.');
-    }
-  }
-
-  if (content == null) {
-    stderr.writeln('No input provided.');
-    exitCode = -1;
-    return;
-  }
-
   try {
+    String? content = results.option('code');
+    String? path = results.option('file');
+    if (path != null) {
+      File file = File(path);
+      if (!file.existsSync()) {
+        stderr.writeln('File "$path" does not exist.');
+        exitCode = -1;
+        return;
+      }
+      content = file.readAsStringSync();
+    }
+
+    if (content == null) {
+      stderr.writeln('No input provided.');
+      exitCode = -1;
+      return;
+    }
+
     Program program = ScrinyParser.parseProgram(content);
     Object? value = program.run();
     if (results.flag('print-return')) {
