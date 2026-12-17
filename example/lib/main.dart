@@ -2,95 +2,45 @@ import 'dart:math' as math;
 
 import 'package:scriny/scriny.dart';
 
-/// A simple script to test the parser.
+/// Inspect a formula and run a script with a custom evaluation context.
 void main() {
-  // A very simple example :
-  String script = '''a = 1;
-b = 2;
-c = a + b;
-if (c == 3) {
-  print("2 + 1 is equal to 3, so we're good !");
-} else {
-  print("Something really went wrong...");
-}
-''';
-  Program program = ScrinyParser.parseProgram(script);
-  program.run();
-  // Custom top-level variables and functions :
-  EvaluationContext evaluationContext = EvaluationContext(
+  EvaluationContext context = EvaluationContext(
     functions: [
       ...EvaluationContext.defaultFunctions,
-      RandIntFunction(),
+      ...FunctionGroups.random(math.Random(42)),
+      EvaluableFunction.unary('square', (num x) => x * x),
     ],
     constants: {
       ...EvaluationContext.defaultConstants,
-      'min': 0,
-      'max': 10,
       'excludes': [0, 2, 4, 6, 8, 10],
     },
   );
-  script = 'print(randint(min, max, excludes));';
-  program = ScrinyParser.parseProgram(
-    script,
-    evaluationContext: evaluationContext,
+
+  // Inspect the formula before supplying its inputs.
+  Expression formula = Expression.parse(
+    'sqrt(square(a) + square(b))',
+    options: const ParserOptions.readOnly(allowedFunctions: {'sqrt', 'square'}),
   );
-  program.run();
+  ExpressionAnalysis analysis = formula.analyze();
+  print(analysis.missingIdentifiers(context));
+  context.setIdentifierValue('a', 3);
+  context.setIdentifierValue('b', 4);
+  print(formula.evaluate(context));
+
+  // Generate an odd number for each player and sum the scores.
+  Program program = ScrinyParser.parseProgram(
+    r'''scores = {"Ada": null, "Lin": null};
+total = 0;
+for (name in scores) {
+  scores[name] ??= randint(0, 10, excludes);
+  total += scores[name];
+  print("${name} scored ${scores[name]}");
 }
-
-/// A custom function that calculates a random integer between two integers, eventually excluding a list of integers.
-/// Represents the random integer function.
-class RandIntFunction extends EvaluableFunction {
-  /// Creates a random integer function instance.
-  const RandIntFunction()
-    : super(
-        identifier: 'randint',
-      );
-
-  @override
-  int get minimumArguments => 0;
-
-  @override
-  int? get maximumArguments => 3;
-
-  @override
-  List<TypeAcceptor> buildTypeAcceptorList(int argumentCount) => [
-    NumberTypeAcceptor(),
-    if (argumentCount >= 2) NumberTypeAcceptor(),
-    if (argumentCount >= 3) ListTypeAcceptor<num>(),
-  ];
-
-  @override
-  num run(List<Object?> arguments) {
-    math.Random random = math.Random();
-    if (arguments.isEmpty) {
-      return random.nextBool() ? 1 : 0;
-    }
-
-    num min = arguments.first as num;
-    num max;
-    List excludes = [];
-    if (arguments.length >= 2) {
-      max = arguments[1] as num;
-      if (arguments.length >= 3) {
-        excludes = arguments[2] as List;
-      }
-    } else {
-      max = min;
-      min = 0;
-    }
-
-    List<num> possibles = [];
-    for (num i = min; i <= max; i++) {
-      if (!excludes.contains(i)) {
-        possibles.add(i);
-      }
-    }
-
-    if (possibles.isNotEmpty) {
-      int index = (random.nextDouble() * possibles.length).floor();
-      return possibles[index];
-    } else {
-      return min + (random.nextDouble() * (max - min + 1)).floor();
-    }
-  }
+return total;''',
+    evaluationContext: context,
+  );
+  Object? total = program.run(
+    limits: const ExecutionLimits(maxIterations: 10, maxCollectionLength: 100),
+  );
+  print('Total score is $total.');
 }
