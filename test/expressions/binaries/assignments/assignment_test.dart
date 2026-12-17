@@ -7,6 +7,17 @@ void main() {
       Program program = ScrinyParser.parseProgram('x = 5; return x;');
       expect(program.run(), 5);
     });
+    test('evaluates a destructive right-hand side only once', () {
+      Program program = ScrinyParser.parseProgram('list = [1, 2, 3]; first = delete list[0]; return [first, list];');
+      expect(program.run(), [
+        1,
+        [2, 3],
+      ]);
+    });
+    test('evaluates nested assignments only once', () {
+      Program program = ScrinyParser.parseProgram('x = 0; a = b = (x = x + 1); return [x, a, b];');
+      expect(program.run(), [1, 1, 1]);
+    });
     test('assigns to list index', () {
       Program program = ScrinyParser.parseProgram('''
 l = [1, 2, 3];

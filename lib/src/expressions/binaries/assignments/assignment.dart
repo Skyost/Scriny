@@ -39,7 +39,6 @@ class AssignmentExpression extends BinaryExpression with InAssignmentGroup {
       }
       if (left is IdentifierExpression) {
         String identifier = (left as IdentifierExpression).identifier;
-        Object? evaluatedValue = right.evaluate(evaluationContext);
         evaluationContext.setIdentifierValue(identifier, evaluatedValue);
         return evaluatedValue;
       }
