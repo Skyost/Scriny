@@ -74,12 +74,7 @@ class ListTypeAcceptor<T> extends _TypedTypeAcceptor<List<T>> {
   const ListTypeAcceptor();
 
   @override
-  bool accept(Object? object) {
-    if (object is List) {
-      return object.every((element) => element is T);
-    }
-    return object is List<T>;
-  }
+  bool accept(Object? object) => super.accept(object) || (object is List && object.every((element) => element is T));
 }
 
 /// Represents a type acceptor that accepts only [Map]s.
@@ -88,12 +83,7 @@ class MapTypeAcceptor<K, V> extends _TypedTypeAcceptor<Map<K, V>> {
   const MapTypeAcceptor();
 
   @override
-  bool accept(Object? object) {
-    if (object is Map) {
-      return object.keys.every((key) => key is K && object[key] is V);
-    }
-    return object is Map<K, V>;
-  }
+  bool accept(Object? object) => super.accept(object) || (object is Map && object.keys.every((key) => key is K && object[key] is V));
 }
 
 /// Represents a type acceptor that accepts only null values.
