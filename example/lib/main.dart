@@ -30,7 +30,10 @@ if (c == 3) {
     },
   );
   script = 'print(randint(min, max, excludes));';
-  program = ScrinyParser.parseProgram(script, evaluationContext: evaluationContext);
+  program = ScrinyParser.parseProgram(
+    script,
+    evaluationContext: evaluationContext,
+  );
   program.run();
 }
 
@@ -39,9 +42,9 @@ if (c == 3) {
 class RandIntFunction extends EvaluableFunction {
   /// Creates a random integer function instance.
   const RandIntFunction()
-      : super(
-          identifier: 'randint',
-        );
+    : super(
+        identifier: 'randint',
+      );
 
   @override
   int get minimumArguments => 0;
@@ -51,10 +54,10 @@ class RandIntFunction extends EvaluableFunction {
 
   @override
   List<TypeAcceptor> buildTypeAcceptorList(int argumentCount) => [
-        NumberTypeAcceptor(),
-        if (argumentCount >= 2) NumberTypeAcceptor(),
-        if (argumentCount >= 3) ListTypeAcceptor<num>(),
-      ];
+    NumberTypeAcceptor(),
+    if (argumentCount >= 2) NumberTypeAcceptor(),
+    if (argumentCount >= 3) ListTypeAcceptor<num>(),
+  ];
 
   @override
   num run(List<Object?> arguments) {
