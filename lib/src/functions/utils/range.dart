@@ -40,15 +40,21 @@ class RangeFunction extends EvaluableFunction {
       start = 0;
     }
 
+    if (!start.isFinite || !stop.isFinite || !step.isFinite) {
+      throw ArgumentError('The arguments of range must be finite numbers.');
+    }
+
     List<num> result = [];
-    if (step > 0) {
-      for (num i = start; i < stop; i += step) {
-        result.add(i);
+    bool ascending = step > 0;
+    num i = start;
+    while (ascending ? i < stop : i > stop) {
+      result.add(i);
+      num next = i + step;
+      // Rounding and integer overflow can prevent the loop from reaching its bound.
+      if (ascending ? next <= i : next >= i) {
+        throw ArgumentError('The step does not advance the range towards its bound.');
       }
-    } else {
-      for (num i = start; i > stop; i += step) {
-        result.add(i);
-      }
+      i = next;
     }
 
     return result;
