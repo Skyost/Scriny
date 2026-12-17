@@ -4,6 +4,7 @@ export 'additives/subtraction.dart';
 export 'assignments/assignment.dart';
 export 'assignments/group.dart';
 export 'binary.dart';
+export 'coalescing.dart';
 export 'equalities/equality.dart';
 export 'equalities/group.dart';
 export 'equalities/inequality.dart';

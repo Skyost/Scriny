@@ -232,6 +232,9 @@ enum ExpressionPrecedence {
   /// The precedence of a ternary expression.
   ternary,
 
+  /// The precedence of a null-coalescing expression.
+  coalescing,
+
   /// The precedence of an or expression.
   or,
 
@@ -269,6 +272,9 @@ enum ExpressionPrecedence {
     }
     if (expression is TernaryExpression) {
       return ternary;
+    }
+    if (expression is CoalescingExpression) {
+      return coalescing;
     }
     if (expression is OrExpression) {
       return or;
@@ -336,5 +342,6 @@ class MathematicalExpressionRenderer extends ExpressionRendererBase with Associa
 
   @override
   @protected
-  bool isRightAssociative(BinaryExpression expression) => expression is AdditionExpression || expression is MultiplicationExpression || expression is AndExpression || expression is OrExpression || expression is InExponentiationGroup;
+  bool isRightAssociative(BinaryExpression expression) =>
+      expression is AdditionExpression || expression is MultiplicationExpression || expression is AndExpression || expression is OrExpression || expression is InExponentiationGroup || expression is CoalescingExpression;
 }

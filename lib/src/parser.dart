@@ -429,6 +429,15 @@ Parser<Expression> _buildExpressionParser(ParserOptions options) {
     ),
   );
 
+  // Null-coalescing expressions :
+  builder.group().right(
+    string(CoalescingExpression.coalesce).trim(),
+    (left, _, right) => CoalescingExpression(
+      left: left,
+      right: right,
+    ),
+  );
+
   // Conditional expressions :
   builder.group().right(
     (char(ConditionalExpression.conditionSeparator).trim() & expression & char(ConditionalExpression.expressionsSeparator).trim()).map((values) => values[1] as Expression),
